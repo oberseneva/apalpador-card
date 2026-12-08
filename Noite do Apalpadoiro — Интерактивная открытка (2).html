@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Noite do Apalpadoiro — Галисийская открытка</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #120e0c;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        .font-serif-story {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .hint-pill {
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center bg-[#0e0b09]">
+
+    <!-- Основной контейнер интерактивной сцены -->
+    <div id="app-container" class="relative w-full h-full md:max-w-[460px] md:h-[92vh] md:max-h-[860px] md:rounded-3xl overflow-hidden shadow-2xl border border-amber-900/30 bg-[#1a130f]">
+        
+        <!-- Интерактивный холст сцены -->
+        <canvas id="sceneCanvas"></canvas>
+
+        <!-- Верхний HUD: индикатор 3 шагов и лаконичный заголовок без подзаголовков -->
+        <div id="top-ui" class="absolute top-0 left-0 right-0 p-4 sm:p-5 flex flex-col items-center pointer-events-none z-10 transition-opacity duration-700">
+            <div class="flex items-center gap-2 mb-2.5 bg-stone-950/60 px-3.5 py-1.5 rounded-full border border-amber-200/15 hint-pill">
+                <span id="dot-1" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)] transition-all duration-300"></span>
+                <span class="w-4 h-[1px] bg-amber-200/20"></span>
+                <span id="dot-2" class="w-2.5 h-2.5 rounded-full bg-amber-100/25 transition-all duration-300"></span>
+                <span class="w-4 h-[1px] bg-amber-200/20"></span>
+                <span id="dot-3" class="w-2.5 h-2.5 rounded-full bg-amber-100/25 transition-all duration-300"></span>
+            </div>
+
+            <div id="hint-box" class="bg-stone-950/65 text-amber-50/95 px-4 py-2 rounded-2xl border border-amber-200/20 shadow-lg hint-pill text-center max-w-[90%] transition-all duration-500">
+                <p id="hint-title" class="text-sm sm:text-base font-medium tracking-wide text-amber-100">
+                    Сотри ночной иней и сумрак
+                </p>
+            </div>
+        </div>
+
+        <!-- Финальная карточка с историей галисийской традиции -->
+        <div id="story-card" class="absolute bottom-0 left-0 right-0 p-4 sm:p-5 z-20 transform translate-y-full opacity-0 transition-all duration-1000 ease-out pointer-events-none">
+            <div class="bg-[#1d1510]/92 backdrop-blur-md border border-amber-400/25 rounded-2xl p-4 sm:p-5 shadow-[0_-10px_40px_rgba(0,0,0,0.7)] pointer-events-auto">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] uppercase tracking-[0.18em] text-amber-400/90 font-semibold">
+                        Горы Каурель · Традиция
+                    </span>
+                    <button id="replay-btn" type="button" class="text-xs text-amber-200/85 hover:text-amber-100 bg-amber-950/70 hover:bg-amber-900/80 border border-amber-400/25 px-3 py-1 rounded-full transition-colors cursor-pointer active:scale-95">
+                        Пройти заново
+                    </button>
+                </div>
+                <h2 class="font-serif-story text-2xl sm:text-[26px] font-bold text-amber-50 leading-tight mb-2">
+                    Noite do Apalpadoiro · Галисия
+                </h2>
+                <p class="text-xs sm:text-[13.5px] leading-relaxed text-amber-100/85 font-normal">
+                    В ночь на 24 или 31 декабря угольщик Апальпадор спускается с гор Каурель, тихо заходит в дома и осторожно гладит животы спящих детей. Убедившись, что те сыты, он желает им не знать голода весь следующий год и оставляет у кровати горсть тёплых каштанов.
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * Интерактивная HTML5-открытка «Noite do Apalpadoiro» (Галисия)
+         * Полностью автономный рендеринг на Canvas с защитой от нулевых размеров мобильного WebView.
+         */
+        (function () {
+            const canvas = document.getElementById('sceneCanvas');
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('app-container');
+
+            // Offscreen-холст для верхнего слоя ночного инея и сумрака (Этап 1)
+            const frostCanvas = document.createElement('canvas');
+            const frostCtx = frostCanvas.getContext('2d');
+
+            // Элементы интерфейса
+            const hintTitle = document.getElementById('hint-title');
+            const topUi = document.getElementById('top-ui');
+            const storyCard = document.getElementById('story-card');
+            const replayBtn = document.getElementById('replay-btn');
+            const dots = [
+                document.getElementById('dot-1'),
+                document.getElementById('dot-2'),
+                document.getElementById('dot-3')
+            ];
+
+            // Геометрия и состояние приложения
+            let width = 0;
+            let height = 0;
+            let dpr = 1;
+            let isInitialized = false;
+            let animationStarted = false;
+
+            const STATE = {
+                STEP_1_FROST: 1,
+                STEP_2_PATTERN: 2,
+                STEP_3_CHESTNUTS: 3,
+                COMPLETE: 4
+            };
+
+            let currentStep = STATE.STEP_1_FROST;
+            let isPointerDown = false;
+            let lastPointer = null;
+
+            // Этап 1: Состояние слоя инея
+            let frostAlpha = 1.0;
+            let frostFading = false;
+            let wipeCheckCounter = 0;
+
+            // Этап 2: Галисийский кастреньский орнамент на одеяле (4 парные спирали по кругу)
+            let blanketStrokes = [];
+            let activeStrokeIndex = 0;
+            let blanketGlow = 0;
+
+            // Этап 3: Горсть тёплых каштанов
+            let chestnutTargets = [];
+            let placedChestnutsCount = 0;
+
+            // Частицы и анимационные таймеры
+            let snowFlakes = [];
+            let steamParticles = [];
+            let sparkleParticles = [];
+            let time = 0;
+            let smileProgress = 0;
+            let warmCelebration = 0;
+
+            /**
+             * Надёжная инициализация и пересчёт размеров холста под контейнер / мобильный WebView
+             */
+            function updateCanvasSize() {
+                if (!container) return;
+                const rect = container.getBoundingClientRect();
+                const newW = Math.floor(rect.width || window.innerWidth || document.documentElement.clientWidth);
+                const newH = Math.floor(rect.height || window.innerHeight || document.documentElement.clientHeight);
+
+                if (newW <= 0 || newH <= 0) {
+                    return;
+                }
+
+                const newDpr = Math.min(window.devicePixelRatio || 1, 2);
+                if (isInitialized && newW === width && newH === height && newDpr === dpr) {
+                    return;
+                }
+
+                width = newW;
+                height = newH;
+                dpr = newDpr;
+
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                frostCanvas.width = Math.floor(width * dpr);
+                frostCanvas.height = Math.floor(height * dpr);
+                frostCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                initSceneGeometry();
+
+                // Перерисовываем слой инея, если первый этап ещё активен
+                if (currentStep === STATE.STEP_1_FROST && !frostFading) {
+                    renderInitialFrost();
+                }
+
+                isInitialized = true;
+            }
+
+            /**
+             * Отрисовка плотного слоя ночного сумрака и морозного инея на offscreen-холсте
+             */
+            function renderInitialFrost() {
+                if (width <= 0 || height <= 0) return;
+
+                frostCtx.save();
+                frostCtx.globalCompositeOperation = 'source-over';
+                frostCtx.clearRect(0, 0, width, height);
+
+                // Полупрозрачная ночная дымка, сквозь которую мягко угадываются контуры комнаты
+                const twilightGrad = frostCtx.createLinearGradient(0, 0, 0, height);
+                twilightGrad.addColorStop(0, 'rgba(13, 21, 36, 0.94)');
+                twilightGrad.addColorStop(0.5, 'rgba(18, 28, 46, 0.92)');
+                twilightGrad.addColorStop(1, 'rgba(12, 18, 30, 0.95)');
+                frostCtx.fillStyle = twilightGrad;
+                frostCtx.fillRect(0, 0, width, height);
+
+                // Морозная вуаль и кристаллические снежинки по всему стеклу
+                const crystalCount = Math.floor((width * height) / 4200);
+                for (let i = 0; i < crystalCount; i++) {
+                    const cx = Math.random() * width;
+                    const cy = Math.random() * height;
+                    const r = 10 + Math.random() * 24;
+                    const alpha = 0.14 + Math.random() * 0.24;
+                    drawFrostCrystal(frostCtx, cx, cy, r, alpha);
+                }
+
+                // Мелкая изморозь (точки иния)
+                const dotCount = Math.floor((width * height) / 900);
+                frostCtx.fillStyle = 'rgba(219, 234, 254, 0.26)';
+                for (let i = 0; i < dotCount; i++) {
+                    const dx = Math.random() * width;
+                    const dy = Math.random() * height;
+                    const dr = 0.7 + Math.random() * 1.6;
+                    frostCtx.beginPath();
+                    frostCtx.arc(dx, dy, dr, 0, Math.PI * 2);
+                    frostCtx.fill();
+                }
+
+                // Плотные морозные узоры по краям экрана
+                drawEdgeFrostFern(frostCtx, 0, 0, width * 0.35, height * 0.25, 1, 1);
+                drawEdgeFrostFern(frostCtx, width, 0, width * 0.35, height * 0.25, -1, 1);
+                drawEdgeFrostFern(frostCtx, 0, height, width * 0.38, height * 0.28, 1, -1);
+                drawEdgeFrostFern(frostCtx, width, height, width * 0.38, height * 0.28, -1, -1);
+
+                frostCtx.restore();
+            }
+
+            // Отрисовка одной морозной снежинки-кристалла
+            function drawFrostCrystal(c, x, y, r, alpha) {
+                c.save();
+                c.translate(x, y);
+                c.rotate(Math.random() * Math.PI);
+                c.strokeStyle = `rgba(191, 219, 254, ${alpha})`;
+                c.lineWidth = 1.1;
+                c.lineCap = 'round';
+
+                for (let a = 0; a < 6; a++) {
+                    c.rotate(Math.PI / 3);
+                    c.beginPath();
+                    c.moveTo(0, 0);
+                    c.lineTo(0, -r);
+                    // Боковые веточки кристалла
+                    c.moveTo(0, -r * 0.45);
+                    c.lineTo(-r * 0.24, -r * 0.65);
+                    c.moveTo(0, -r * 0.45);
+                    c.lineTo(r * 0.24, -r * 0.65);
+                    c.moveTo(0, -r * 0.75);
+                    c.lineTo(-r * 0.16, -r * 0.90);
+                    c.moveTo(0, -r * 0.75);
+                    c.lineTo(r * 0.16, -r * 0.90);
+                    c.stroke();
+                }
+                c.restore();
+            }
+
+            // Папоротниковые морозные разводы по углам
+            function drawEdgeFrostFern(c, startX, startY, spanW, spanH, dirX, dirY) {
+                c.save();
+                c.strokeStyle = 'rgba(219, 234, 254, 0.28)';
+                c.lineWidth = 1.3;
+                c.lineCap = 'round';
+
+                for (let b = 0; b < 5; b++) {
+                    const angle = (0.2 + b * 0.28);
+                    const len = Math.min(spanW, spanH) * (0.55 + (b % 2) * 0.35);
+                    const endX = startX + Math.cos(angle) * len * dirX;
+                    const endY = startY + Math.sin(angle) * len * dirY;
+
+                    c.beginPath();
+                    c.moveTo(startX, startY);
+                    c.quadraticCurveTo(
+                        startX + Math.cos(angle + 0.15) * len * 0.5 * dirX,
+                        startY + Math.sin(angle - 0.15) * len * 0.5 * dirY,
+                        endX,
+                        endY
+                    );
+                    c.stroke();
+
+                    // Мелкие перья инея вдоль стебля
+                    for (let s = 0.25; s <= 0.85; s += 0.2) {
+                        const px = startX + (endX - startX) * s;
+                        const py = startY + (endY - startY) * s;
+                        const subLen = len * 0.16 * (1 - s * 0.4);
+                        c.beginPath();
+                        c.moveTo(px, py);
+                        c.lineTo(px + Math.cos(angle + 0.6) * subLen * dirX, py + Math.sin(angle + 0.6) * subLen * dirY);
+                        c.moveTo(px, py);
+                        c.lineTo(px + Math.cos(angle - 0.6) * subLen * dirX, py + Math.sin(angle - 0.6) * subLen * dirY);
+                        c.stroke();
+                    }
+                }
+                c.restore();
+            }
+
+            /**
+             * Расчёт геометрии галисийского спирального орнамента (4 парные спирали по кругу)
+             * и точек для тёплых каштанов на одеяле
+             */
+            function initSceneGeometry() {
+                const bedTop = height * 0.60;
+                const bedBottom = height * 0.87;
+                const bedLeft = width * 0.30;
+                const bedRight = width * 0.96;
+                const bedW = bedRight - bedLeft;
+                const bedH = bedBottom - bedTop;
+
+                const centerX = bedLeft + bedW * 0.56;
+                const centerY = bedTop + bedH * 0.54;
+                const motifRadius = Math.min(bedW * 0.31, bedH * 0.34);
+
+                const oldCompleted = blanketStrokes.map(s => s.completed);
+
+                // Четыре сектора круга для 4 парных спиралей (кастреньский орнамент Галисии)
+                const quadrantAngles = [
+                    -Math.PI * 0.75, // верх-лево
+                    -Math.PI * 0.25, // верх-право
+                    Math.PI * 0.25,  // низ-право
+                    Math.PI * 0.75   // низ-лево
+                ];
+
+                blanketStrokes = quadrantAngles.map((qAngle, idx) => {
+                    const done = oldCompleted[idx] || false;
+                    return {
+                        id: idx,
+                        type: 'castro-spiral',
+                        centerX,
+                        centerY,
+                        motifRadius,
+                        completed: done,
+                        progress: done ? 1 : 0,
+                        points: generateCastroDoubleSpiral(centerX, centerY, motifRadius, qAngle)
+                    };
+                });
+
+                // 3 точки для жареных каштанов вокруг вышитого круга
+                const oldPlaced = chestnutTargets.map(c => c.placed);
+                chestnutTargets = [
+                    {
+                        x: centerX - motifRadius * 1.18,
+                        y: centerY + motifRadius * 0.14,
+                        radius: Math.max(22, width * 0.062),
+                        placed: oldPlaced[0] || false,
+                        scale: oldPlaced[0] ? 1 : 0,
+                        angle: -0.28,
+                        pulseOffset: 0
+                    },
+                    {
+                        x: centerX + motifRadius * 1.18,
+                        y: centerY - motifRadius * 0.26,
+                        radius: Math.max(22, width * 0.062),
+                        placed: oldPlaced[1] || false,
+                        scale: oldPlaced[1] ? 1 : 0,
+                        angle: 0.34,
+                        pulseOffset: 1.4
+                    },
+                    {
+                        x: centerX + motifRadius * 1.06,
+                        y: centerY + motifRadius * 0.62,
+                        radius: Math.max(22, width * 0.062),
+                        placed: oldPlaced[2] || false,
+                        scale: oldPlaced[2] ? 1 : 0,
+                        angle: 0.12,
+                        pulseOffset: 2.8
+                    }
+                ];
+
+                if (snowFlakes.length === 0) {
+                    for (let i = 0; i < 36; i++) {
+                        snowFlakes.push({
+                            x: Math.random(),
+                            y: Math.random(),
+                            r: 1 + Math.random() * 2.1,
+                            speedY: 0.08 + Math.random() * 0.12,
+                            drift: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+            }
+
+            /**
+             * Генератор одной парной спирали (S-образная дуга с двумя завитками-волютами)
+             * по мотивам каменных рельефов галисийских кастро (Castro de Santa Trega)
+             */
+            function generateCastroDoubleSpiral(cx, cy, R, qAngle) {
+                const pts = [];
+                const arcHalfSpan = Math.PI * 0.14;
+                const arcR = R * 0.50;
+                const spiralMaxR = R * 0.25;
+                const turns = 1.45;
+
+                // 1. Первая спираль-волюта (из центра завитка к внутренней дуге)
+                const a1 = qAngle - arcHalfSpan;
+                const c1x = cx + Math.cos(a1) * (arcR + spiralMaxR);
+                const c1y = cy + Math.sin(a1) * (arcR + spiralMaxR);
+                const inwardAngle1 = a1 + Math.PI;
+                const spiralSteps = 14;
+
+                for (let i = 0; i <= spiralSteps; i++) {
+                    const t = i / spiralSteps;
+                    const r = spiralMaxR * t;
+                    const theta = inwardAngle1 - (1 - t) * turns * Math.PI * 2;
+                    pts.push({
+                        x: c1x + Math.cos(theta) * r,
+                        y: c1y + Math.sin(theta) * r
+                    });
+                }
+
+                // 2. Соединяющая плавная дуга вдоль внутреннего кольца
+                const bridgeSteps = 8;
+                for (let i = 1; i < bridgeSteps; i++) {
+                    const t = i / bridgeSteps;
+                    const a = (qAngle - arcHalfSpan) + t * (arcHalfSpan * 2);
+                    pts.push({
+                        x: cx + Math.cos(a) * arcR,
+                        y: cy + Math.sin(a) * arcR
+                    });
+                }
+
+                // 3. Вторая парная спираль-волюта (закручивается в противоположную сторону)
+                const a2 = qAngle + arcHalfSpan;
+                const c2x = cx + Math.cos(a2) * (arcR + spiralMaxR);
+                const c2y = cy + Math.sin(a2) * (arcR + spiralMaxR);
+                const inwardAngle2 = a2 + Math.PI;
+
+                for (let i = 0; i <= spiralSteps; i++) {
+                    const t = i / spiralSteps;
+                    const r = spiralMaxR * (1 - t);
+                    const theta = inwardAngle2 + t * turns * Math.PI * 2;
+                    pts.push({
+                        x: c2x + Math.cos(theta) * r,
+                        y: c2y + Math.sin(theta) * r
+                    });
+                }
+
+                return pts;
+            }
+
+            /**
+             * Стирание инея пальцем (компактный радиус кисти ~25px для тактильной расчистки)
+             */
+            function eraseFrostAt(x, y, prevX, prevY) {
+                if (!isInitialized || width <= 0 || height <= 0) return;
+
+                frostCtx.save();
+                frostCtx.globalCompositeOperation = 'destination-out';
+
+                const brushRadius = Math.max(24, Math.min(28, width * 0.068));
+                const dist = prevX !== null ? Math.hypot(x - prevX, y - prevY) : 0;
+                const steps = Math.max(1, Math.ceil(dist / (brushRadius * 0.25)));
+
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const ix = prevX !== null ? prevX + (x - prevX) * t : x;
+                    const iy = prevY !== null ? prevY + (y - prevY) * t : y;
+
+                    const radGrad = frostCtx.createRadialGradient(ix, iy, brushRadius * 0.25, ix, iy, brushRadius);
+                    radGrad.addColorStop(0, 'rgba(0,0,0,1)');
+                    radGrad.addColorStop(0.75, 'rgba(0,0,0,0.88)');
+                    radGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                    frostCtx.fillStyle = radGrad;
+                    frostCtx.beginPath();
+                    frostCtx.arc(ix, iy, brushRadius, 0, Math.PI * 2);
+                    frostCtx.fill();
+                }
+                frostCtx.restore();
+
+                wipeCheckCounter++;
+                if (wipeCheckCounter % 6 === 0) {
+                    checkFrostCleared();
+                }
+            }
+
+            /**
+             * Проверка доли стёртого инея (порог 88%, чтобы человек сам полностью расчистил экран)
+             */
+            function checkFrostCleared() {
+                if (currentStep !== STATE.STEP_1_FROST || frostFading || width <= 0 || height <= 0) return;
+
+                try {
+                    const sx = Math.max(0, Math.floor(width * 0.04 * dpr));
+                    const sy = Math.max(0, Math.floor(height * 0.06 * dpr));
+                    const sw = Math.max(1, Math.floor(width * 0.92 * dpr));
+                    const sh = Math.max(1, Math.floor(height * 0.88 * dpr));
+
+                    const imgData = frostCtx.getImageData(sx, sy, sw, sh).data;
+                    let transparentPixels = 0;
+                    let totalSampled = 0;
+
+                    const step = 48;
+                    for (let i = 3; i < imgData.length; i += step) {
+                        totalSampled++;
+                        if (imgData[i] < 90) {
+                            transparentPixels++;
+                        }
+                    }
+
+                    const clearedRatio = transparentPixels / Math.max(1, totalSampled);
+                    if (clearedRatio >= 0.88) {
+                        frostFading = true;
+                        advanceToStep(STATE.STEP_2_PATTERN);
+                    }
+                } catch (err) {
+                    if (wipeCheckCounter > 160) {
+                        frostFading = true;
+                        advanceToStep(STATE.STEP_2_PATTERN);
+                    }
+                }
+            }
+
+            /**
+             * Этап 2: Прорисовка галисийского спирального орнамента пальцем
+             */
+            function handlePatternTrace(x, y) {
+                if (currentStep !== STATE.STEP_2_PATTERN) return;
+
+                const stroke = blanketStrokes[activeStrokeIndex];
+                if (!stroke || stroke.completed) return;
+
+                const pts = stroke.points;
+                const totalPts = pts.length;
+                const hitRadius = Math.max(36, width * 0.095);
+
+                const currentIndex = Math.floor(stroke.progress * (totalPts - 1));
+                const searchEnd = Math.min(totalPts - 1, currentIndex + 7);
+
+                for (let i = currentIndex; i <= searchEnd; i++) {
+                    const d = Math.hypot(x - pts[i].x, y - pts[i].y);
+                    if (d < hitRadius) {
+                        const newProgress = i / (totalPts - 1);
+                        if (newProgress > stroke.progress) {
+                            stroke.progress = newProgress;
+                            if (Math.random() < 0.45) {
+                                spawnSparkle(pts[i].x, pts[i].y, '#fbbf24');
+                            }
+                        }
+                    }
+                }
+
+                if (stroke.progress >= 0.84) {
+                    stroke.progress = 1;
+                    stroke.completed = true;
+                    for (let k = 0; k < 14; k++) {
+                        const p = pts[Math.floor(Math.random() * pts.length)];
+                        spawnSparkle(p.x, p.y, '#fcd34d');
+                    }
+
+                    if (activeStrokeIndex < blanketStrokes.length - 1) {
+                        activeStrokeIndex++;
+                    } else {
+                        blanketGlow = 1.0;
+                        setTimeout(() => {
+                            advanceToStep(STATE.STEP_3_CHESTNUTS);
+                        }, 450);
+                    }
+                }
+            }
+
+            /**
+             * Этап 3: Размещение тёплых каштанов по касанию
+             */
+            function handleChestnutTap(x, y) {
+                if (currentStep !== STATE.STEP_3_CHESTNUTS) return;
+
+                for (let target of chestnutTargets) {
+                    if (!target.placed) {
+                        const dist = Math.hypot(x - target.x, y - target.y);
+                        if (dist <= target.radius * 1.55) {
+                            target.placed = true;
+                            placedChestnutsCount++;
+
+                            for (let i = 0; i < 16; i++) {
+                                spawnSparkle(target.x, target.y, i % 2 === 0 ? '#fb923c' : '#fde047');
+                            }
+                            for (let i = 0; i < 6; i++) {
+                                spawnSteam(target.x + (Math.random() - 0.5) * 14, target.y - 6);
+                            }
+
+                            if (placedChestnutsCount >= chestnutTargets.length) {
+                                setTimeout(() => {
+                                    advanceToStep(STATE.COMPLETE);
+                                }, 550);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            /**
+             * Переход между этапами и обновление лаконичных заголовков
+             */
+            function advanceToStep(nextStep) {
+                currentStep = nextStep;
+
+                dots.forEach((dot, idx) => {
+                    const stepNum = idx + 1;
+                    if (stepNum < nextStep) {
+                        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400/75 transition-all duration-300';
+                    } else if (stepNum === nextStep) {
+                        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] scale-110 transition-all duration-300';
+                    } else {
+                        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-100/25 transition-all duration-300';
+                    }
+                });
+
+                if (nextStep === STATE.STEP_2_PATTERN) {
+                    hintTitle.textContent = 'Дорисуй узор на тёплом одеяле';
+                } else if (nextStep === STATE.STEP_3_CHESTNUTS) {
+                    hintTitle.textContent = 'Оставь горсть тёплых каштанов';
+                } else if (nextStep === STATE.COMPLETE) {
+                    topUi.style.opacity = '0';
+                    storyCard.classList.remove('translate-y-full', 'opacity-0');
+                    storyCard.classList.add('translate-y-0', 'opacity-100');
+                }
+            }
+
+            /**
+             * Сброс сцены для повторного прохождения
+             */
+            function resetExperience() {
+                currentStep = STATE.STEP_1_FROST;
+                frostAlpha = 1.0;
+                frostFading = false;
+                wipeCheckCounter = 0;
+                activeStrokeIndex = 0;
+                blanketGlow = 0;
+                placedChestnutsCount = 0;
+                smileProgress = 0;
+                warmCelebration = 0;
+                steamParticles = [];
+                sparkleParticles = [];
+
+                storyCard.classList.add('translate-y-full', 'opacity-0');
+                storyCard.classList.remove('translate-y-0', 'opacity-100');
+                topUi.style.opacity = '1';
+
+                hintTitle.textContent = 'Сотри ночной иней и сумрак';
+
+                dots[0].className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)] transition-all duration-300';
+                dots[1].className = 'w-2.5 h-2.5 rounded-full bg-amber-100/25 transition-all duration-300';
+                dots[2].className = 'w-2.5 h-2.5 rounded-full bg-amber-100/25 transition-all duration-300';
+
+                blanketStrokes = [];
+                chestnutTargets = [];
+                initSceneGeometry();
+                renderInitialFrost();
+            }
+
+            // Генераторы частиц
+            function spawnSparkle(x, y, color) {
+                sparkleParticles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 1.8,
+                    vy: -0.6 - Math.random() * 1.5,
+                    size: 1.6 + Math.random() * 2.5,
+                    alpha: 1,
+                    color
+                });
+            }
+
+            function spawnSteam(x, y) {
+                steamParticles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 0.35,
+                    vy: -0.45 - Math.random() * 0.45,
+                    size: 4 + Math.random() * 5,
+                    alpha: 0.45,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            /**
+             * =====================================================================
+             * ОТРИСОВКА СЦЕНЫ
+             * =====================================================================
+             */
+            function drawScene(dt) {
+                time += dt;
+
+                const targetSmile = placedChestnutsCount / 3;
+                smileProgress += (targetSmile - smileProgress) * Math.min(1, dt * 4);
+
+                const targetWarmth = currentStep === STATE.COMPLETE ? 1 : (placedChestnutsCount * 0.25);
+                warmCelebration += (targetWarmth - warmCelebration) * Math.min(1, dt * 2.5);
+
+                if (blanketGlow > 0) {
+                    blanketGlow = Math.max(0, blanketGlow - dt * 0.8);
+                }
+
+                // 1. Каменная стена галисийского дома
+                drawStoneWall();
+
+                // 2. Окно с ночным небом, горами Каурель, снегом и морозным узором на стёклах
+                drawWindow();
+
+                // 3. Тёплое свечение очага
+                drawAmbientWarmth();
+
+                // 4. Деревянная кровать и спящий ребёнок
+                drawBedAndChild();
+
+                // 5. Апальпадор у кровати
+                drawApalpador();
+
+                // 6. Основа тёплого домотканого одеяла
+                drawBlanketBase();
+
+                // 7. Галисийский кастреньский орнамент на одеяле (остаётся до самого финала!)
+                if (currentStep >= STATE.STEP_2_PATTERN) {
+                    drawBlanketPatternLayer();
+                }
+
+                // 8. Бережная рука великана поверх одеяла
+                drawGentleHand();
+
+                // 9. Тёплые каштаны (Этап 3 и финал)
+                if (currentStep >= STATE.STEP_3_CHESTNUTS) {
+                    drawChestnutsLayer(dt);
+                }
+
+                // 10. Пар и золотистые искры
+                updateAndDrawParticles(dt);
+
+                // 11. Верхний слой морозного инея (Этап 1)
+                if (frostAlpha > 0.01) {
+                    if (frostFading) {
+                        frostAlpha = Math.max(0, frostAlpha - dt * 1.45);
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = frostAlpha;
+                    ctx.drawImage(frostCanvas, 0, 0, width, height);
+                    ctx.restore();
+                }
+            }
+
+            function drawStoneWall() {
+                const wallGrad = ctx.createLinearGradient(0, 0, 0, height);
+                wallGrad.addColorStop(0, '#1c1512');
+                wallGrad.addColorStop(0.5, '#281d17');
+                wallGrad.addColorStop(1, '#19110d');
+                ctx.fillStyle = wallGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.save();
+                const rows = 9;
+                const rowH = height / rows;
+                for (let r = 0; r < rows; r++) {
+                    const y = r * rowH;
+                    const cols = 4;
+                    const offset = (r % 2) * (width * 0.12);
+                    for (let c = -1; c <= cols; c++) {
+                        const x = c * (width / cols) + offset;
+                        const w = (width / cols) - 6;
+                        const h = rowH - 6;
+
+                        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(48, 35, 28, 0.45)' : 'rgba(33, 24, 19, 0.45)';
+                        roundRect(ctx, x + 3, y + 3, w, h, 10);
+                        ctx.fill();
+
+                        ctx.strokeStyle = 'rgba(14, 9, 7, 0.35)';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            function drawWindow() {
+                const winX = width * 0.60;
+                const winY = height * 0.14;
+                const winW = width * 0.28;
+                const winH = height * 0.23;
+
+                ctx.save();
+                ctx.fillStyle = '#140e0b';
+                roundRect(ctx, winX - 8, winY - 8, winW + 16, winH + 18, 14);
+                ctx.fill();
+
+                ctx.beginPath();
+                roundRect(ctx, winX, winY, winW, winH, 10);
+                ctx.clip();
+
+                const skyGrad = ctx.createLinearGradient(winX, winY, winX, winY + winH);
+                skyGrad.addColorStop(0, '#0b1528');
+                skyGrad.addColorStop(0.65, '#192b47');
+                skyGrad.addColorStop(1, '#2b4263');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(winX, winY, winW, winH);
+
+                // Полумесяц в небе
+                ctx.fillStyle = '#fef3c7';
+                ctx.beginPath();
+                ctx.arc(winX + winW * 0.74, winY + winH * 0.25, winW * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#111e36';
+                ctx.beginPath();
+                ctx.arc(winX + winW * 0.70, winY + winH * 0.22, winW * 0.072, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Горы Сьерра-до-Каурель
+                ctx.fillStyle = '#1e2f4a';
+                ctx.beginPath();
+                ctx.moveTo(winX, winY + winH);
+                ctx.lineTo(winX, winY + winH * 0.62);
+                ctx.lineTo(winX + winW * 0.38, winY + winH * 0.42);
+                ctx.lineTo(winX + winW * 0.75, winY + winH * 0.68);
+                ctx.lineTo(winX + winW, winY + winH * 0.50);
+                ctx.lineTo(winX + winW, winY + winH);
+                ctx.closePath();
+                ctx.fill();
+
+                // Снежные вершины
+                ctx.fillStyle = 'rgba(226, 238, 255, 0.78)';
+                ctx.beginPath();
+                ctx.moveTo(winX + winW * 0.38, winY + winH * 0.42);
+                ctx.lineTo(winX + winW * 0.25, winY + winH * 0.50);
+                ctx.lineTo(winX + winW * 0.36, winY + winH * 0.48);
+                ctx.lineTo(winX + winW * 0.49, winY + winH * 0.52);
+                ctx.closePath();
+                ctx.fill();
+
+                // Падающий снег за окном
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                for (let flake of snowFlakes) {
+                    flake.y += flake.speedY * 0.016;
+                    if (flake.y > 1) flake.y = 0;
+                    const fx = winX + ((flake.x + Math.sin(time * 1.2 + flake.drift) * 0.03 + 1) % 1) * winW;
+                    const fy = winY + flake.y * winH;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, flake.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Морозный узор из инея по углам оконных стёкол
+                drawWindowGlassFrost(ctx, winX, winY, winW, winH);
+
+                // Деревянный переплёт
+                ctx.strokeStyle = '#241811';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(winX + winW * 0.5, winY);
+                ctx.lineTo(winX + winW * 0.5, winY + winH);
+                ctx.moveTo(winX, winY + winH * 0.52);
+                ctx.lineTo(winX + winW, winY + winH * 0.52);
+                ctx.stroke();
+
+                ctx.restore();
+
+                // Подоконник
+                ctx.fillStyle = '#362419';
+                roundRect(ctx, winX - 10, winY + winH, winW + 20, 10, 4);
+                ctx.fill();
+            }
+
+            // Морозные узоры по углам 4 оконных секций
+            function drawWindowGlassFrost(c, wx, wy, ww, wh) {
+                const midX = wx + ww * 0.5;
+                const midY = wy + wh * 0.52;
+                const r = Math.min(ww, wh) * 0.16;
+
+                c.save();
+                c.strokeStyle = 'rgba(219, 234, 254, 0.52)';
+                c.lineWidth = 1.05;
+                c.lineCap = 'round';
+
+                const corners = [
+                    { x: wx + 2, y: wy + 2, dx: 1, dy: 1 },
+                    { x: midX - 2, y: wy + 2, dx: -1, dy: 1 },
+                    { x: midX + 2, y: wy + 2, dx: 1, dy: 1 },
+                    { x: wx + ww - 2, y: wy + 2, dx: -1, dy: 1 },
+                    { x: wx + 2, y: midY - 2, dx: 1, dy: -1 },
+                    { x: midX - 2, y: midY - 2, dx: -1, dy: -1 },
+                    { x: midX + 2, y: midY + 2, dx: 1, dy: 1 },
+                    { x: wx + ww - 2, y: wy + wh - 2, dx: -1, dy: -1 },
+                    { x: wx + 2, y: wy + wh - 2, dx: 1, dy: -1 },
+                    { x: midX - 2, y: wy + wh - 2, dx: -1, dy: -1 }
+                ];
+
+                for (const corner of corners) {
+                    for (let k = 0; k < 3; k++) {
+                        const ang = 0.25 + k * 0.45;
+                        const len = r * (k === 1 ? 1.15 : 0.85);
+                        const ex = corner.x + Math.cos(ang) * len * corner.dx;
+                        const ey = corner.y + Math.sin(ang) * len * corner.dy;
+                        c.beginPath();
+                        c.moveTo(corner.x, corner.y);
+                        c.lineTo(ex, ey);
+                        // Боковой усик инея
+                        const mx = corner.x + (ex - corner.x) * 0.6;
+                        const my = corner.y + (ey - corner.y) * 0.6;
+                        c.moveTo(mx, my);
+                        c.lineTo(mx + Math.cos(ang + 0.55) * len * 0.35 * corner.dx, my + Math.sin(ang + 0.55) * len * 0.35 * corner.dy);
+                        c.stroke();
+                    }
+                }
+                c.restore();
+            }
+
+            function drawAmbientWarmth() {
+                const flicker = 0.94 + Math.sin(time * 4.5) * 0.04 + Math.cos(time * 7.2) * 0.02;
+                const boost = 1 + warmCelebration * 0.55;
+                const glowGrad = ctx.createRadialGradient(
+                    width * 0.65, height * 0.68, 10,
+                    width * 0.55, height * 0.62, width * 0.82
+                );
+                glowGrad.addColorStop(0, `rgba(251, 146, 60, ${Math.min(0.45, 0.22 * flicker * boost)})`);
+                glowGrad.addColorStop(0.55, `rgba(217, 119, 6, ${Math.min(0.24, 0.09 * flicker * boost)})`);
+                glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            function drawBedAndChild() {
+                const bedY = height * 0.53;
+                const bedH = height * 0.36;
+
+                ctx.save();
+
+                // Деревянное изголовье кровати
+                ctx.fillStyle = '#3b2416';
+                roundRect(ctx, width * 0.87, bedY - height * 0.08, width * 0.08, bedH + height * 0.12, 10);
+                ctx.fill();
+                ctx.strokeStyle = '#24140b';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#523320';
+                ctx.beginPath();
+                ctx.arc(width * 0.91, bedY - height * 0.08, width * 0.035, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Мягкая подушка
+                const pilX = width * 0.66;
+                const pilY = bedY + height * 0.01;
+                const pilW = width * 0.22;
+                const pilH = height * 0.12;
+
+                ctx.save();
+                ctx.translate(pilX + pilW * 0.5, pilY + pilH * 0.5);
+                ctx.rotate(-0.12);
+                const pilGrad = ctx.createLinearGradient(-pilW / 2, -pilH / 2, pilW / 2, pilH / 2);
+                pilGrad.addColorStop(0, '#f5ebe0');
+                pilGrad.addColorStop(1, '#d5bdaf');
+                ctx.fillStyle = pilGrad;
+                roundRect(ctx, -pilW / 2, -pilH / 2, pilW, pilH, 18);
+                ctx.fill();
+                ctx.restore();
+
+                // Голова спящего ребёнка
+                const headX = width * 0.74;
+                const headY = bedY + height * 0.065;
+                const headR = Math.min(width * 0.075, 34);
+
+                ctx.fillStyle = 'rgba(60, 35, 20, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(headX + 2, headY + headR * 0.65, headR * 0.95, headR * 0.45, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                const faceGrad = ctx.createRadialGradient(headX - 4, headY - 4, 4, headX, headY, headR);
+                faceGrad.addColorStop(0, '#ffedd8');
+                faceGrad.addColorStop(1, '#f3c69f');
+                ctx.fillStyle = faceGrad;
+                ctx.beginPath();
+                ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Волосы ребёнка
+                ctx.fillStyle = '#4a2c18';
+                ctx.beginPath();
+                ctx.arc(headX + 3, headY - 4, headR * 1.03, -Math.PI * 0.85, Math.PI * 0.22);
+                ctx.quadraticCurveTo(headX + headR * 0.6, headY - headR * 0.2, headX - headR * 0.75, headY - headR * 0.25);
+                ctx.closePath();
+                ctx.fill();
+
+                // Румянец на щеке
+                ctx.fillStyle = `rgba(244, 114, 102, ${0.22 + smileProgress * 0.26})`;
+                ctx.beginPath();
+                ctx.ellipse(headX - headR * 0.25, headY + headR * 0.18, headR * 0.24, headR * 0.15, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Закрытые глазки
+                ctx.strokeStyle = '#5c3a24';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(headX - headR * 0.35, headY + headR * 0.02, headR * 0.15, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(headX + headR * 0.08, headY - headR * 0.04, headR * 0.15, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+
+                // Улыбка ребёнка (появляется по мере раскладывания каштанов)
+                ctx.strokeStyle = '#7c442c';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                const smileCurve = 3 + smileProgress * 6;
+                ctx.moveTo(headX - headR * 0.22, headY + headR * 0.36);
+                ctx.quadraticCurveTo(headX - headR * 0.06, headY + headR * 0.36 + smileCurve, headX + headR * 0.10, headY + headR * 0.33);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function drawApalpador() {
+                const baseX = width * 0.24;
+                const baseY = height * 0.36;
+                const breathe = Math.sin(time * 1.6) * 2.5;
+
+                ctx.save();
+
+                // Мешок с каштанами слева у ног
+                const sackX = width * 0.11;
+                const sackY = height * 0.77;
+                ctx.fillStyle = '#6b4f35';
+                ctx.beginPath();
+                ctx.ellipse(sackX, sackY, width * 0.10, height * 0.085, -0.15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#4a3522';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#8c6947';
+                roundRect(ctx, sackX - 14, sackY - height * 0.085, 28, 12, 5);
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(baseX, baseY + breathe);
+                ctx.rotate(0.14);
+
+                // Пальто угольщика
+                const coatGrad = ctx.createLinearGradient(-width * 0.22, 0, width * 0.22, height * 0.45);
+                coatGrad.addColorStop(0, '#3a3228');
+                coatGrad.addColorStop(0.6, '#2b241d');
+                coatGrad.addColorStop(1, '#1c1712');
+                ctx.fillStyle = coatGrad;
+
+                ctx.beginPath();
+                ctx.moveTo(-width * 0.18, height * 0.04);
+                ctx.quadraticCurveTo(0, -height * 0.02, width * 0.17, height * 0.06);
+                ctx.lineTo(width * 0.22, height * 0.48);
+                ctx.lineTo(-width * 0.24, height * 0.48);
+                ctx.closePath();
+                ctx.fill();
+
+                // Заплатка на пальто
+                ctx.fillStyle = '#5c4632';
+                roundRect(ctx, -width * 0.13, height * 0.14, width * 0.09, height * 0.07, 6);
+                ctx.fill();
+                ctx.strokeStyle = '#8c7055';
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([4, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Голова
+                const headX = width * 0.05;
+                const headY = -height * 0.045;
+                const headR = Math.min(width * 0.095, 42);
+
+                ctx.fillStyle = '#f2c19b';
+                ctx.beginPath();
+                ctx.arc(headX, headY, headR * 0.85, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Добрый прищуренный глаз
+                ctx.strokeStyle = '#3d2516';
+                ctx.lineWidth = 2.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(headX + headR * 0.34, headY - headR * 0.12, headR * 0.14, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+
+                // Рыжая борода
+                const beardGrad = ctx.createLinearGradient(headX - headR, headY, headX + headR, headY + headR * 1.8);
+                beardGrad.addColorStop(0, '#c2410c');
+                beardGrad.addColorStop(0.5, '#9a3412');
+                beardGrad.addColorStop(1, '#7c2d12');
+                ctx.fillStyle = beardGrad;
+
+                ctx.beginPath();
+                ctx.moveTo(headX - headR * 0.45, headY + headR * 0.05);
+                ctx.quadraticCurveTo(headX + headR * 0.85, headY - headR * 0.05, headX + headR * 0.92, headY + headR * 0.55);
+                ctx.quadraticCurveTo(headX + headR * 0.75, headY + headR * 1.55, headX + headR * 0.1, headY + headR * 1.65);
+                ctx.quadraticCurveTo(headX - headR * 0.65, headY + headR * 1.45, headX - headR * 0.55, headY + headR * 0.45);
+                ctx.closePath();
+                ctx.fill();
+
+                // Усы
+                ctx.fillStyle = '#ea580c';
+                ctx.beginPath();
+                ctx.ellipse(headX + headR * 0.45, headY + headR * 0.25, headR * 0.36, headR * 0.14, 0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Галисийский берет (boina)
+                ctx.fillStyle = '#1e1b18';
+                ctx.beginPath();
+                ctx.ellipse(headX - headR * 0.05, headY - headR * 0.72, headR * 1.08, headR * 0.42, -0.18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(headX - headR * 0.22, headY - headR * 1.18, 6, 8);
+
+                // Трубка
+                const pipeStartX = headX + headR * 0.65;
+                const pipeStartY = headY + headR * 0.34;
+                const pipeEndX = headX + headR * 1.25;
+                const pipeEndY = headY + headR * 0.48;
+
+                ctx.strokeStyle = '#451a03';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(pipeStartX, pipeStartY);
+                ctx.lineTo(pipeEndX, pipeEndY);
+                ctx.stroke();
+
+                ctx.fillStyle = '#5c2408';
+                roundRect(ctx, pipeEndX - 5, pipeEndY - 12, 12, 15, 4);
+                ctx.fill();
+
+                const emberIntensity = 0.4 + (currentStep - 1) * 0.2 + Math.sin(time * 5) * 0.12;
+                ctx.fillStyle = `rgba(251, 146, 60, ${Math.min(1, emberIntensity)})`;
+                ctx.beginPath();
+                ctx.arc(pipeEndX + 1, pipeEndY - 11, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+                ctx.restore();
+            }
+
+            /**
+             * Основа тёплого терракотового домотканого одеяла
+             */
+            function drawBlanketBase() {
+                const bedTop = height * 0.60;
+                const bedBottom = height * 0.87;
+                const bedLeft = width * 0.30;
+                const bedRight = width * 0.96;
+                const bedW = bedRight - bedLeft;
+                const bedH = bedBottom - bedTop;
+
+                ctx.save();
+
+                // Тень под одеялом
+                ctx.fillStyle = 'rgba(12, 7, 4, 0.52)';
+                roundRect(ctx, bedLeft + 6, bedTop + 10, bedW - 4, bedH, 16);
+                ctx.fill();
+
+                // Основное полотно тёплого терракотово-бордового одеяла
+                const blanketGrad = ctx.createLinearGradient(bedLeft, bedTop, bedRight, bedBottom);
+                blanketGrad.addColorStop(0, '#9a3412');
+                blanketGrad.addColorStop(0.5, '#7c2d12');
+                blanketGrad.addColorStop(1, '#5c1d0c');
+                ctx.fillStyle = blanketGrad;
+
+                ctx.beginPath();
+                ctx.moveTo(bedLeft, bedTop + 12);
+                ctx.quadraticCurveTo(bedLeft + bedW * 0.5, bedTop - 4, bedRight, bedTop + 14);
+                ctx.lineTo(bedRight, bedBottom - 8);
+                ctx.quadraticCurveTo(bedLeft + bedW * 0.5, bedBottom + 8, bedLeft, bedBottom - 6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Лёгкая тканая фактура (горизонтальные нити)
+                ctx.strokeStyle = 'rgba(255, 237, 213, 0.05)';
+                ctx.lineWidth = 1;
+                for (let y = bedTop + 20; y < bedBottom - 10; y += 7) {
+                    ctx.beginPath();
+                    ctx.moveTo(bedLeft + 8, y);
+                    ctx.lineTo(bedRight - 8, y);
+                    ctx.stroke();
+                }
+
+                // Светлый льняной отворот простыни сверху одеяла
+                ctx.fillStyle = '#e7d7c9';
+                ctx.beginPath();
+                ctx.moveTo(bedLeft, bedTop + 12);
+                ctx.quadraticCurveTo(bedLeft + bedW * 0.5, bedTop - 4, bedRight, bedTop + 14);
+                ctx.lineTo(bedRight, bedTop + 26);
+                ctx.quadraticCurveTo(bedLeft + bedW * 0.5, bedTop + 10, bedLeft, bedTop + 24);
+                ctx.closePath();
+                ctx.fill();
+
+                // Мягкая золотистая подсветка сразу после завершения орнамента
+                if (blanketGlow > 0) {
+                    ctx.fillStyle = `rgba(253, 224, 71, ${blanketGlow * 0.18})`;
+                    ctx.fillRect(bedLeft, bedTop, bedW, bedH);
+                }
+
+                ctx.restore();
+            }
+
+            /**
+             * Этап 2 и финал: Отрисовка галисийского кастреньского спирального орнамента
+             * (4 парные спирали по кругу — остаются вышитыми до самого финала!)
+             */
+            function drawBlanketPatternLayer() {
+                if (!blanketStrokes || blanketStrokes.length === 0) return;
+
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                const firstStroke = blanketStrokes[0];
+                const cx = firstStroke.centerX;
+                const cy = firstStroke.centerY;
+                const R = firstStroke.motifRadius;
+                const allCompleted = blanketStrokes.every(s => s.completed);
+
+                // Внешнее декоративное кольцо кастреньского медальона
+                ctx.save();
+                ctx.strokeStyle = allCompleted
+                    ? 'rgba(253, 230, 138, 0.72)'
+                    : 'rgba(253, 224, 71, 0.24)';
+                ctx.lineWidth = allCompleted ? 2.6 : 1.8;
+                if (!allCompleted) {
+                    ctx.setLineDash([4, 5]);
+                }
+                ctx.beginPath();
+                ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+
+                blanketStrokes.forEach((stroke, idx) => {
+                    const pts = stroke.points;
+                    if (!pts || pts.length < 2) return;
+
+                    const isActive = (currentStep === STATE.STEP_2_PATTERN && idx === activeStrokeIndex && !stroke.completed);
+
+                    // 1. Пунктирная направляющая для незавершённых спиралей (только на этапе 2)
+                    if (!stroke.completed && currentStep === STATE.STEP_2_PATTERN) {
+                        ctx.strokeStyle = isActive
+                            ? 'rgba(253, 224, 71, 0.45)'
+                            : 'rgba(253, 224, 71, 0.16)';
+                        ctx.lineWidth = isActive ? 3.2 : 2.2;
+                        ctx.setLineDash([4, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(pts[0].x, pts[0].y);
+                        for (let i = 1; i < pts.length; i++) {
+                            ctx.lineTo(pts[i].x, pts[i].y);
+                        }
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+
+                    // 2. Прорисованная золотистая вышивка спиралей (сохраняется навсегда при progress > 0)
+                    if (stroke.progress > 0) {
+                        const maxIdx = Math.max(1, Math.floor(stroke.progress * (pts.length - 1)));
+
+                        // Тёплая тень вышитого шнура на ткани
+                        ctx.strokeStyle = 'rgba(42, 12, 6, 0.52)';
+                        ctx.lineWidth = 5.4;
+                        ctx.beginPath();
+                        ctx.moveTo(pts[0].x, pts[0].y + 1.8);
+                        for (let i = 1; i <= maxIdx; i++) {
+                            ctx.lineTo(pts[i].x, pts[i].y + 1.8);
+                        }
+                        ctx.stroke();
+
+                        // Основная золотисто-кремовая шерстяная нить
+                        ctx.strokeStyle = stroke.completed ? '#fde68a' : '#fbbf24';
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.moveTo(pts[0].x, pts[0].y);
+                        for (let i = 1; i <= maxIdx; i++) {
+                            ctx.lineTo(pts[i].x, pts[i].y);
+                        }
+                        ctx.stroke();
+                    }
+
+                    // 3. Пульсирующая стартовая точка-маячок для активной спирали
+                    if (isActive) {
+                        const curIdx = Math.min(pts.length - 1, Math.floor(stroke.progress * (pts.length - 1)));
+                        const p = pts[curIdx];
+                        const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+
+                        ctx.fillStyle = `rgba(253, 224, 71, ${0.28 + pulse * 0.25})`;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 12 + pulse * 4.5, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+
+                // Центральный декоративный узелок внутри круга спиралей после завершения узора
+                if (allCompleted) {
+                    ctx.fillStyle = '#fde68a';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+
+            /**
+             * Бережная рука Апальпадора, проверяющая, сыт ли ребёнок
+             */
+            function drawGentleHand() {
+                const handX = width * 0.43;
+                const handY = height * 0.64 + Math.sin(time * 1.8) * 1.8;
+
+                ctx.save();
+                ctx.strokeStyle = '#26201a';
+                ctx.lineWidth = Math.max(22, width * 0.058);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(width * 0.24, height * 0.48);
+                ctx.quadraticCurveTo(width * 0.33, height * 0.58, handX - 8, handY - 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#3f342a';
+                ctx.lineWidth = Math.max(24, width * 0.062);
+                ctx.beginPath();
+                ctx.moveTo(handX - 18, handY - 6);
+                ctx.lineTo(handX - 8, handY - 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#eab38c';
+                ctx.beginPath();
+                ctx.ellipse(handX + 8, handY + 2, 18, 12, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(120, 68, 40, 0.35)';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            /**
+             * Этап 3 и финал: Отрисовка пульсирующих точек и тёплых жареных каштанов
+             */
+            function drawChestnutsLayer(dt) {
+                ctx.save();
+
+                chestnutTargets.forEach((target) => {
+                    if (!target.placed) {
+                        const pulse = 0.5 + 0.5 * Math.sin(time * 3.8 + target.pulseOffset);
+                        const outerR = target.radius * (0.75 + pulse * 0.35);
+
+                        const glow = ctx.createRadialGradient(target.x, target.y, 2, target.x, target.y, outerR);
+                        glow.addColorStop(0, 'rgba(253, 224, 71, 0.88)');
+                        glow.addColorStop(0.5, 'rgba(251, 146, 60, 0.38)');
+                        glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+
+                        ctx.fillStyle = glow;
+                        ctx.beginPath();
+                        ctx.arc(target.x, target.y, outerR, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.strokeStyle = `rgba(254, 240, 138, ${0.48 + pulse * 0.45})`;
+                        ctx.lineWidth = 1.8;
+                        ctx.setLineDash([4, 4]);
+                        ctx.beginPath();
+                        ctx.arc(target.x, target.y, target.radius * 0.58, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        ctx.fillStyle = '#fef9c3';
+                        ctx.beginPath();
+                        ctx.arc(target.x, target.y, 4.5 + pulse * 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        target.scale = Math.min(1, target.scale + dt * 4.5);
+                        drawSingleChestnut(target.x, target.y, target.scale, target.angle);
+
+                        if (Math.random() < dt * 2.2) {
+                            spawnSteam(target.x + (Math.random() - 0.5) * 10, target.y - 8);
+                        }
+                    }
+                });
+
+                ctx.restore();
+            }
+
+            // Отрисовка одного жареного каштана
+            function drawSingleChestnut(x, y, scale, angle) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                ctx.rotate(angle);
+
+                const rx = Math.max(13, width * 0.032);
+                const ry = rx * 0.84;
+
+                ctx.fillStyle = 'rgba(28, 12, 5, 0.48)';
+                ctx.beginPath();
+                ctx.ellipse(2, 5, rx * 1.05, ry * 0.9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                const shellGrad = ctx.createRadialGradient(-rx * 0.3, -ry * 0.3, 2, 0, 0, rx * 1.1);
+                shellGrad.addColorStop(0, '#9a3412');
+                shellGrad.addColorStop(0.55, '#5c1d0b');
+                shellGrad.addColorStop(1, '#2e0d04');
+
+                ctx.fillStyle = shellGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -ry * 1.12);
+                ctx.bezierCurveTo(rx * 0.95, -ry * 0.85, rx * 1.15, ry * 0.45, 0, ry * 0.95);
+                ctx.bezierCurveTo(-rx * 1.15, ry * 0.45, -rx * 0.95, -ry * 0.85, 0, -ry * 1.12);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#d6b48c';
+                ctx.beginPath();
+                ctx.ellipse(0, ry * 0.62, rx * 0.58, ry * 0.28, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-rx * 0.45, -ry * 0.05);
+                ctx.quadraticCurveTo(0, -ry * 0.25, rx * 0.45, -ry * 0.05);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(255, 237, 213, 0.36)';
+                ctx.beginPath();
+                ctx.ellipse(-rx * 0.32, -ry * 0.32, rx * 0.24, ry * 0.12, -0.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            /**
+             * Обновление и отрисовка частиц (золотистые искры и лёгкий пар от каштанов)
+             */
+            function updateAndDrawParticles(dt) {
+                ctx.save();
+
+                for (let i = sparkleParticles.length - 1; i >= 0; i--) {
+                    const p = sparkleParticles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= dt * 1.4;
+
+                    if (p.alpha <= 0) {
+                        sparkleParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                for (let i = steamParticles.length - 1; i >= 0; i--) {
+                    const s = steamParticles[i];
+                    s.phase += dt * 3;
+                    s.x += s.vx + Math.sin(s.phase) * 0.25;
+                    s.y += s.vy;
+                    s.size += dt * 3.5;
+                    s.alpha -= dt * 0.24;
+
+                    if (s.alpha <= 0) {
+                        steamParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.globalAlpha = Math.max(0, s.alpha);
+                    const steamGrad = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.size);
+                    steamGrad.addColorStop(0, 'rgba(255, 247, 237, 0.55)');
+                    steamGrad.addColorStop(1, 'rgba(255, 247, 237, 0)');
+                    ctx.fillStyle = steamGrad;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            function roundRect(c, x, y, w, h, r) {
+                const radius = Math.min(r, w / 2, h / 2);
+                c.beginPath();
+                c.moveTo(x + radius, y);
+                c.arcTo(x + w, y, x + w, y + h, radius);
+                c.arcTo(x + w, y + h, x, y + h, radius);
+                c.arcTo(x, y + h, x, y, radius);
+                c.arcTo(x, y, x + w, y, radius);
+                c.closePath();
+            }
+
+            /**
+             * =====================================================================
+             * ОБРАБОТКА КАСАНИЙ И МЫШИ
+             * =====================================================================
+             */
+            function getLocalPos(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            }
+
+            function onPointerStart(x, y) {
+                if (!isInitialized) {
+                    updateCanvasSize();
+                }
+                isPointerDown = true;
+                lastPointer = { x, y };
+
+                if (currentStep === STATE.STEP_1_FROST) {
+                    eraseFrostAt(x, y, null, null);
+                } else if (currentStep === STATE.STEP_2_PATTERN) {
+                    handlePatternTrace(x, y);
+                } else if (currentStep === STATE.STEP_3_CHESTNUTS) {
+                    handleChestnutTap(x, y);
+                }
+            }
+
+            function onPointerMove(x, y) {
+                if (!isPointerDown || !isInitialized) return;
+
+                if (currentStep === STATE.STEP_1_FROST) {
+                    eraseFrostAt(x, y, lastPointer ? lastPointer.x : null, lastPointer ? lastPointer.y : null);
+                } else if (currentStep === STATE.STEP_2_PATTERN) {
+                    handlePatternTrace(x, y);
+                }
+
+                lastPointer = { x, y };
+            }
+
+            function onPointerEnd() {
+                isPointerDown = false;
+                lastPointer = null;
+            }
+
+            canvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const pos = getLocalPos(e.clientX, e.clientY);
+                onPointerStart(pos.x, pos.y);
+            }, { passive: false });
+
+            canvas.addEventListener('pointermove', (e) => {
+                e.preventDefault();
+                const pos = getLocalPos(e.clientX, e.clientY);
+                onPointerMove(pos.x, pos.y);
+            }, { passive: false });
+
+            window.addEventListener('pointerup', onPointerEnd);
+            window.addEventListener('pointercancel', onPointerEnd);
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    e.preventDefault();
+                    const t = e.touches[0];
+                    const pos = getLocalPos(t.clientX, t.clientY);
+                    onPointerStart(pos.x, pos.y);
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    e.preventDefault();
+                    const t = e.touches[0];
+                    const pos = getLocalPos(t.clientX, t.clientY);
+                    onPointerMove(pos.x, pos.y);
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', onPointerEnd);
+
+            replayBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                resetExperience();
+            });
+
+            /**
+             * Главный цикл анимации с постоянной проверкой готовности WebView-размеров
+             */
+            let lastFrameTime = performance.now();
+            function animate(now) {
+                const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+                lastFrameTime = now;
+
+                try {
+                    if (!isInitialized) {
+                        updateCanvasSize();
+                    }
+                    if (isInitialized && width > 0 && height > 0) {
+                        drawScene(dt);
+                    }
+                } catch (err) {
+                    console.error('Ошибка в цикле отрисовки:', err);
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => {
+                    updateCanvasSize();
+                });
+                ro.observe(container);
+            }
+            window.addEventListener('resize', updateCanvasSize);
+
+            function startApp() {
+                updateCanvasSize();
+                if (!animationStarted) {
+                    animationStarted = true;
+                    lastFrameTime = performance.now();
+                    requestAnimationFrame(animate);
+                }
+            }
+
+            if (document.readyState === 'complete' || document.readyState === 'interactive') {
+                startApp();
+            } else {
+                window.addEventListener('DOMContentLoaded', startApp);
+            }
+            window.addEventListener('load', startApp);
+        })();
+    </script>
+</body>
+</html>
